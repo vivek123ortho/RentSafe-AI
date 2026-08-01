@@ -1,0 +1,20 @@
+<svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="rentsafe-favicon-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#3366ff"/>
+      <stop offset="100%" stop-color="#14b8a6"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="64" height="64" rx="14" fill="url(#rentsafe-favicon-grad)"/>
+
+  <!-- Bold shield silhouette, no outline (reads clearly at tiny sizes) -->
+  <path
+    d="M32 8 L50 15 V30 C50 42 42 50 32 55 C22 50 14 42 14 30 V15 Z"
+    fill="white" fill-opacity="0.95"
+  />
+
+  <!-- Home shape cut out of the shield using the gradient as "negative space" -->
+  <path d="M22.5 31 L32 23 L41.5 31 V41 H22.5 Z" fill="url(#rentsafe-favicon-grad)"/>
+  <rect x="28.5" y="34" width="7" height="7" fill="white"/>
+</svg>

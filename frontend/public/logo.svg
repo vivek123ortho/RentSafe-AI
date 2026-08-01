@@ -1,0 +1,31 @@
+<svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="rentsafe-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#3366ff"/>
+      <stop offset="100%" stop-color="#14b8a6"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Rounded backdrop -->
+  <rect width="64" height="64" rx="16" fill="url(#rentsafe-grad)"/>
+
+  <!-- Shield outline (trust / safety) -->
+  <path
+    d="M32 9 L49 15.5 V30 C49 41 41.5 48.5 32 53.5 C22.5 48.5 15 41 15 30 V15.5 Z"
+    fill="white" fill-opacity="0.12"
+  />
+  <path
+    d="M32 9 L49 15.5 V30 C49 41 41.5 48.5 32 53.5 C22.5 48.5 15 41 15 30 V15.5 Z"
+    fill="none" stroke="white" stroke-width="2" stroke-linejoin="round"
+  />
+
+  <!-- Home shape inside the shield -->
+  <path d="M23 30.5 L32 22.5 L41 30.5 V40 H23 Z" fill="white"/>
+  <rect x="28.5" y="33.5" width="7" height="6.5" fill="url(#rentsafe-grad)"/>
+
+  <!-- AI spark accent -->
+  <path
+    d="M47 13 L48.4 16.6 L52 18 L48.4 19.4 L47 23 L45.6 19.4 L42 18 L45.6 16.6 Z"
+    fill="white"
+  />
+</svg>
