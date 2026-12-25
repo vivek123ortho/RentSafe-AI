@@ -27,6 +27,9 @@ connectDB();
 const app = express();
 const server = http.createServer(app);
 
+// Trust Render / reverse-proxy headers so express-rate-limit uses real client IPs
+app.set("trust proxy", 1);
+
 // Socket.io setup (used later for real-time chat, Phase 6+)
 const io = new SocketIOServer(server, {
   cors: { origin: process.env.CLIENT_URL, credentials: true },

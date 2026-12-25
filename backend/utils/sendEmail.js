@@ -19,6 +19,37 @@ const createTransporter = () =>
   });
 
 /**
+ * Sends email via Brevo's HTTPS API (works on Render free tier where outbound
+ * SMTP ports are blocked, and allows sending to any recipient after verifying
+ * a single sender email — no custom domain required).
+ */
+const sendWithBrevo = async ({ to, subject, html }) => {
+  const fromEmail = process.env.BREVO_FROM_EMAIL || process.env.EMAIL_USER;
+  const fromName = process.env.BREVO_FROM_NAME || "RentSafe AI";
+
+  const res = await fetch("https://api.brevo.com/v3/smtp/email", {
+    method: "POST",
+    headers: {
+      "api-key": process.env.BREVO_API_KEY,
+      "Content-Type": "application/json",
+      Accept: "application/json",
+    },
+    body: JSON.stringify({
+      sender: { name: fromName, email: fromEmail },
+      to: [{ email: to }],
+      subject,
+      htmlContent: html,
+    }),
+    signal: AbortSignal.timeout(10000),
+  });
+
+  if (!res.ok) {
+    const body = await res.text().catch(() => "");
+    throw new Error(`Brevo API failed (${res.status}): ${body || res.statusText}`);
+  }
+};
+
+/**
  * Sends email via Resend's HTTPS API (works on Render free tier where outbound
  * SMTP ports are blocked). Uses Node's built-in fetch — no extra package needed.
  */
@@ -41,11 +72,17 @@ const sendWithResend = async ({ to, subject, html }) => {
 };
 
 /**
- * Generic send function. Uses Resend over HTTPS when RESEND_API_KEY is set
- * (recommended on hosts like Render Free that block SMTP port 587), otherwise
- * falls back to Nodemailer SMTP for local development.
+ * Generic send function. Priority:
+ *   1. Brevo HTTPS API (BREVO_API_KEY) — free, sends to any recipient on Render Free
+ *   2. Resend HTTPS API (RESEND_API_KEY)
+ *   3. Nodemailer SMTP fallback (local development)
  */
 export const sendEmail = async ({ to, subject, html }) => {
+  if (process.env.BREVO_API_KEY) {
+    await sendWithBrevo({ to, subject, html });
+    return;
+  }
+
   if (process.env.RESEND_API_KEY) {
     await sendWithResend({ to, subject, html });
     return;
