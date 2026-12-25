@@ -193,6 +193,9 @@ For cloud deployment (Render + Vercel), see [DEPLOYMENT.md](./DEPLOYMENT.md).
 
 ## Screenshots & Demo
 
+- **Live Demo (Frontend — Vercel):** https://rent-safe-ai-one.vercel.app
+- **Backend API (Render):** https://rentsafe-ai-xo1z.onrender.com/api/health
+
 | Screen | Preview |
 | --- | --- |
 | **Landing / Home Page** | ![Landing Page](screenshots/homepage.png) |
@@ -200,8 +203,6 @@ For cloud deployment (Render + Vercel), see [DEPLOYMENT.md](./DEPLOYMENT.md).
 | **Property Details & Booking** | ![Property Details](screenshots/extra.png) |
 | **AI Area Guide** | ![AI Area Guide](screenshots/Area_Guide.png) |
 | **Student Dashboard** | ![Student Dashboard](screenshots/DashBoard.png) |
-
-*(Optional: you can also add a live deployed URL or a short screen-recording demo link here before submitting.)*
 
 ---
 
