@@ -5,7 +5,9 @@ import {
   generateJSONWithImages,
   generateChatReply,
   fetchImageAsBase64,
+  toClientError,
 } from "../services/geminiService.js";
+import { validateScamAnalysis, validatePriceAnalysis } from "../utils/aiValidators.js";
 import { getNearbyPlaces } from "../services/mapService.js";
 import AIHistory from "../models/AIHistory.js";
 
@@ -27,6 +29,23 @@ const logAIHistory = async ({ req, feature, input, output, success = true, error
   } catch (err) {
     console.warn(`Failed to log AIHistory for ${feature}:`, err.message);
   }
+};
+
+/**
+ * Converts a Gemini failure into the HTTP response: correct status code,
+ * safe message (never Google's raw error text), stable errorCode, and a
+ * Retry-After header when Google told us how long to wait. Retrying itself
+ * happens once, inside geminiService — controllers never retry.
+ * Returns { error, info }: throw `error` (errorHandler turns it into JSON).
+ */
+const failAI = (res, err, { feature, label }) => {
+  const info = toClientError(err);
+  console.error(`[AI] ${feature} failed: code=${info.code} status=${info.status}${err?.logDetail ? ` detail=${err.logDetail}` : ""}`);
+  if (info.retryAfterSeconds) res.set("Retry-After", String(info.retryAfterSeconds));
+  res.status(info.status);
+  const error = new Error(`${label} could not be completed: ${info.message}`);
+  error.errorCode = info.code;
+  return { error, info };
 };
 
 // ---------------------------------------------------------------------------
@@ -64,13 +83,13 @@ Listing details:
 Consider: unrealistic price vs deposit ratio, vague/generic descriptions, missing owner verification details, pressure tactics implied in the wording, and inconsistencies. Be balanced -- most listings are legitimate; only flag genuine red flags.`;
 
   try {
-    const result = await generateJSON(prompt);
+    const result = await generateJSON(prompt, { validate: validateScamAnalysis });
     await logAIHistory({ req, feature: "scam_detection", input: req.body, output: result });
     res.json({ success: true, analysis: result });
   } catch (err) {
-    await logAIHistory({ req, feature: "scam_detection", input: req.body, success: false, errorMessage: err.message });
-    res.status(503);
-    throw new Error(`Scam detection is temporarily unavailable: ${err.message}`);
+    const { error, info } = failAI(res, err, { feature: "scam_detection", label: "Scam detection" });
+    await logAIHistory({ req, feature: "scam_detection", input: req.body, success: false, errorMessage: `${info.code}: ${info.message}` });
+    throw error;
   }
 });
 
@@ -109,13 +128,13 @@ Property details:
 Base your estimate on typical rents for similar properties in that type of locality within Indian cities. Be realistic -- use your general knowledge of Indian rental markets.`;
 
   try {
-    const result = await generateJSON(prompt);
+    const result = await generateJSON(prompt, { validate: validatePriceAnalysis(listedRent) });
     await logAIHistory({ req, feature: "price_prediction", input: req.body, output: result });
     res.json({ success: true, analysis: result });
   } catch (err) {
-    await logAIHistory({ req, feature: "price_prediction", input: req.body, success: false, errorMessage: err.message });
-    res.status(503);
-    throw new Error(`Price prediction is temporarily unavailable: ${err.message}`);
+    const { error, info } = failAI(res, err, { feature: "price_prediction", label: "Price prediction" });
+    await logAIHistory({ req, feature: "price_prediction", input: req.body, success: false, errorMessage: `${info.code}: ${info.message}` });
+    throw error;
   }
 });
 
@@ -152,9 +171,9 @@ ${reviews.map((r, i) => `${i + 1}. ${r}`).join("\n")}`;
     await logAIHistory({ req, feature: "review_summary", input: { reviewCount: reviews.length }, output: result });
     res.json({ success: true, analysis: result });
   } catch (err) {
-    await logAIHistory({ req, feature: "review_summary", input: { reviewCount: reviews.length }, success: false, errorMessage: err.message });
-    res.status(503);
-    throw new Error(`Review summarization is temporarily unavailable: ${err.message}`);
+    const { error, info } = failAI(res, err, { feature: "review_summary", label: "Review summarization" });
+    await logAIHistory({ req, feature: "review_summary", input: { reviewCount: reviews.length }, success: false, errorMessage: `${info.code}: ${info.message}` });
+    throw error;
   }
 });
 
@@ -211,9 +230,9 @@ Provide a structured guide about ${area}, ${city} for someone considering rentin
     await logAIHistory({ req, feature: "area_guide", input: { area, city, question }, output: result });
     res.json({ success: true, guide: result, nearbyCounts });
   } catch (err) {
-    await logAIHistory({ req, feature: "area_guide", input: { area, city, question }, success: false, errorMessage: err.message });
-    res.status(503);
-    throw new Error(`Area guide is temporarily unavailable: ${err.message}`);
+    const { error, info } = failAI(res, err, { feature: "area_guide", label: "Area guide" });
+    await logAIHistory({ req, feature: "area_guide", input: { area, city, question }, success: false, errorMessage: `${info.code}: ${info.message}` });
+    throw error;
   }
 });
 
@@ -265,9 +284,9 @@ export const chatbot = asyncHandler(async (req, res) => {
     await logAIHistory({ req, feature: "chatbot", input: { message }, output: { reply } });
     res.json({ success: true, reply });
   } catch (err) {
-    await logAIHistory({ req, feature: "chatbot", input: { message }, success: false, errorMessage: err.message });
-    res.status(503);
-    throw new Error(`Chat assistant is temporarily unavailable: ${err.message}`);
+    const { error, info } = failAI(res, err, { feature: "chatbot", label: "Chat assistant" });
+    await logAIHistory({ req, feature: "chatbot", input: { message }, success: false, errorMessage: `${info.code}: ${info.message}` });
+    throw error;
   }
 });
 
@@ -331,14 +350,14 @@ Look specifically for: damaged/cracked walls, poor or inadequate lighting, signs
     });
     res.json({ success: true, analysis: result });
   } catch (err) {
+    const { error, info } = failAI(res, err, { feature: "image_analysis", label: "Image analysis" });
     await logAIHistory({
       req,
       feature: "image_analysis",
       input: { imageCount: images.length },
       success: false,
-      errorMessage: err.message,
+      errorMessage: `${info.code}: ${info.message}`,
     });
-    res.status(503);
-    throw new Error(`Image analysis is temporarily unavailable: ${err.message}`);
+    throw error;
   }
 });

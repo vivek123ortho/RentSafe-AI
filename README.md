@@ -1,141 +1,246 @@
 # RentSafe AI
 
-AI-powered rental verification platform. Built in phases — see progress below.
+> **AI-powered rental verification platform** built with the **MERN stack** (MongoDB, Express.js, React.js, Node.js).
 
-## Project Structure
+Students and renters frequently face fake property listings, inflated rents, misleading photos, and unverified landlords. **RentSafe AI** solves this practical problem by combining a full-stack rental marketplace with **Google Gemini AI verification tools**, real-time notifications, interactive maps, verified reviews, visit booking workflows, and role-based dashboards.
 
+---
+
+## Features & Core User Workflows
+
+### Role-Based Capabilities
+- **Students / Renters**
+  - Browse and filter properties, view interactive maps with nearby places, and explore area guides.
+  - Run AI tools: scam/fraud detection, price fairness prediction, review summarization, area guide insights, and a floating site-wide AI chatbot.
+  - Save properties to a wishlist (favorites), track recent searches, request property visits, leave rated reviews with images, and receive real-time notifications.
+- **Property Owners**
+  - Create, update, and manage property listings with **Cloudinary** image uploads and **AI photo quality/authenticity analysis**.
+  - Confirm or decline visit booking requests from students.
+  - View property analytics (views, bookings, reviews) with **Chart.js** visualizations.
+- **Administrators**
+  - Monitor site-wide analytics.
+  - Manage users, verify property listings, and moderate reported reviews.
+
+### Security, Validation & Resilience
+- **Authentication & Authorization**: JWT stored in `httpOnly` cookies, `bcryptjs` password hashing, email verification, forgot/reset password flow, optional Google OAuth 2.0 (`passport-google-oauth20`), and role-based route protection (`ProtectedRoute` on frontend, auth middleware on backend).
+- **Request Security**: `helmet`, CORS with credentials, `express-mongo-sanitize` (NoSQL injection protection), `xss-clean`, and API/AI rate limiting (`express-rate-limit`).
+- **Validation & Error Handling**: `express-validator` via centralized `validateRequest` middleware and a global `errorHandler` handling Mongoose `CastError`, `ValidationError`, duplicate keys (`11000`), Multer upload limits, and custom AI error codes.
+- **AI Resilience**: `backend/services/geminiService.js` implements exponential backoff retries, fallback models, per-attempt and total timeouts, strict JSON shape validation (`backend/utils/aiValidators.js`), and safe error responses (no fabricated results or leaked API keys).
+
+---
+
+## Technologies Used
+
+| Layer | Technologies |
+| --- | --- |
+| **Frontend** | React 18, Vite 5, React Router DOM 6, Tailwind CSS 3, Framer Motion, Axios, React Hook Form, React Hot Toast, React Icons |
+| **Maps & Charts** | Leaflet, React Leaflet, Chart.js (`react-chartjs-2`) |
+| **Backend** | Node.js (ES Modules), Express 4, Socket.io 4, Passport.js, Nodemailer, Multer, Cloudinary |
+| **Database** | MongoDB with Mongoose 8 |
+| **AI** | Google Gemini API (configurable primary & fallback models via env vars) |
+| **Testing** | Node.js built-in test runner (`node --test`) |
+
+---
+
+## Application Architecture
+
+### Request & Data Flow
+
+```mermaid
+flowchart LR
+    U["User Browser (React + Vite)"] -->|"REST API (Axios + httpOnly JWT)"| E["Express Server (Node.js)"]
+    U <-->|"Real-time Events (Socket.io)"| E
+    E --> M["Security & Validation Middleware\n(helmet, cors, sanitize, xss, rateLimiter)"]
+    M --> R["Route Handlers & Controllers"]
+    R --> DB[("MongoDB\n(Mongoose Models)")]
+    R --> C["Cloudinary\n(Image Storage)"]
+    R --> G["Google Gemini API\n(Retry / Fallback / Validation)"]
+    R --> N["Nodemailer\n(Transactional Email)"]
 ```
+
+### Project Structure
+
+```text
 rentsafe-ai/
 ├── backend/
-│   ├── config/         # db.js, cloudinary.js
-│   ├── controllers/     # (Phase 1+)
-│   ├── routes/          # (Phase 1+)
-│   ├── middleware/       # errorHandler.js, rateLimiter.js
-│   ├── models/           # (Phase 1+)
-│   ├── services/         # (Phase 5+, AI logic)
-│   ├── utils/
-│   └── server.js
-└── frontend/
-    ├── src/
-    │   ├── components/
-    │   ├── pages/
-    │   ├── layouts/
-    │   ├── hooks/
-    │   ├── context/
-    │   ├── services/     # axios instance (Phase 1+)
-    │   ├── utils/
-    │   └── assets/
-    └── vite.config.js
+│   ├── config/          # db.js, cloudinary.js, passport.js
+│   ├── controllers/     # Route logic (auth, property, ai, booking, review, admin, ...)
+│   ├── middleware/      # authMiddleware, errorHandler, rateLimiter, uploadMiddleware, validateRequest
+│   ├── models/          # Mongoose schemas: User, Property, Review, Booking, Favorite, Notification, AIHistory
+│   ├── routes/          # Express routers mounted under /api/*
+│   ├── scripts/         # Utility scripts (e.g. checkGeminiModels.js)
+│   ├── services/        # geminiService, cloudinaryService, mapService, notificationService
+│   ├── tests/           # Automated backend unit/route tests (40 tests)
+│   ├── utils/           # aiValidators.js and shared helpers
+│   ├── .env.example
+│   ├── package.json
+│   └── server.js        # Entry point (Express + Socket.io + MongoDB)
+├── frontend/
+│   ├── public/          # favicon.svg, icon.svg, logo.svg
+│   ├── src/
+│   │   ├── components/  # Reusable UI, Navbar, Footer, ChatWidget, ProtectedRoute, ...
+│   │   ├── context/     # Auth / global context providers
+│   │   ├── hooks/       # Custom React hooks
+│   │   ├── pages/       # Landing, Auth pages, PropertyListing, PropertyDetails, AddProperty, AreaGuide, Dashboards, Profile
+│   │   ├── services/    # Axios API clients per domain
+│   │   └── utils/       # Leaflet setup, recent searches, helpers
+│   ├── .env.example
+│   ├── package.json
+│   └── vite.config.js
+├── DEPLOYMENT.md        # Render + Vercel deployment guide
+└── README.md
 ```
 
-## Setup
+### Mounted API Modules
 
-### Backend
+| Base Path | Purpose |
+| --- | --- |
+| `GET /api/health` | API health check |
+| `/api/auth` | Signup, login, logout, Google OAuth, email verification, password reset |
+| `/api/property` | Property CRUD, owner listings, image upload |
+| `/api/map` | Geospatial & nearby places data |
+| `/api/ai` | Scam detection, price prediction, review summary, area guide, chatbot, photo check |
+| `/api/ai-history` | Persisted AI analysis history |
+| `/api/review` | Property reviews, likes, reporting/moderation |
+| `/api/booking` | Visit booking requests & owner responses |
+| `/api/notification` | Persisted notifications & Socket.io delivery |
+| `/api/favorite` | Saved properties / wishlist |
+| `/api/analytics` | Owner & property analytics |
+| `/api/admin` | Admin user management, verification & moderation |
+
+---
+
+## Setup & Installation
+
+### Prerequisites
+- **Node.js** v18+ and **npm**
+- **MongoDB Atlas** cluster (or local MongoDB instance)
+- Optional external keys for full feature access: **Google Gemini API key**, **Cloudinary**, **Gmail App Password (Nodemailer)**, **Google OAuth**, **Google Maps API key**.
+
+### 1. Clone the Repository
+```bash
+git clone <YOUR_PUBLIC_GITHUB_REPO_URL>
+cd rentsafe-ai
+```
+
+### 2. Backend Setup
 ```bash
 cd backend
 npm install
-cp .env.example .env   # fill in MongoDB URI, JWT secret, etc.
-npm run dev             # starts on http://localhost:5000
+cp .env.example .env
 ```
+Fill in the required variables in `backend/.env`:
+- `PORT` (default `5000`)
+- `NODE_ENV` (`development` or `production`)
+- `CLIENT_URL` (default `http://localhost:5173`)
+- `MONGO_URI` (your MongoDB connection string)
+- `JWT_SECRET`, `JWT_EXPIRES_IN`, `JWT_REFRESH_SECRET`, `JWT_REFRESH_EXPIRES_IN`
+- `GEMINI_API_KEY` (optional `GEMINI_MODEL`, `GEMINI_FALLBACK_MODELS`, retry/timeout vars)
+- `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` (required for image uploads)
+- `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_USER`, `EMAIL_PASS`, `EMAIL_FROM` (required for verification/reset emails)
+- `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_CALLBACK_URL` (optional — server starts without Google OAuth if blank)
+- `GOOGLE_MAPS_API_KEY` (optional)
 
-### Frontend
+*(Tip: Run `npm run check:gemini-models` inside `backend/` to list Gemini Flash models available to your API key.)*
+
+### 3. Frontend Setup
 ```bash
-cd frontend
+cd ../frontend
 npm install
 cp .env.example .env
-npm run dev             # starts on http://localhost:5173
+```
+Configure `frontend/.env`:
+- `VITE_API_URL=http://localhost:5000/api`
+- `VITE_GOOGLE_MAPS_API_KEY` (optional)
+- `VITE_GOOGLE_CLIENT_ID` (optional)
+
+---
+
+## Running the Application & Tests
+
+### Start Backend
+```bash
+cd backend
+npm run dev      # development (nodemon) on http://localhost:5000
+# or
+npm start        # production
 ```
 
-Visit `http://localhost:5173` — you should see the RentSafe AI placeholder
-landing card with a live "API status" check against the backend, and a
-working dark/light mode toggle. This confirms the full stack is wired
-correctly before we build on top of it.
+### Start Frontend
+```bash
+cd frontend
+npm run dev      # development (Vite) on http://localhost:5173
+```
 
-## Build Roadmap
+### Production Build (Frontend)
+```bash
+cd frontend
+npm run build
+```
 
-- [x] **Phase 0** — Foundation: folder structure, Express + security
-      middleware, MongoDB connection, Vite + React + Tailwind skeleton
-- [x] **Phase 1** — Authentication: User model, JWT (httpOnly cookies),
-      bcrypt password hashing, Google OAuth, email verification, forgot/reset
-      password, role-based middleware, Login/Signup/ForgotPassword/ResetPassword/
-      VerifyEmail pages, AuthContext, ProtectedRoute, placeholder Dashboard
-- [x] **Phase 2** — Property CRUD: Property model (geospatial location,
-      amenities, images), Cloudinary image upload (Multer + streaming),
-      create/read/update/delete APIs, owner "my listings" endpoint,
-      PropertyCard component, browse/listing page, property details page,
-      "Add Property" form (owner-only)
-- [ ] **Phase 3** — Search & filters
-- [ ] **Phase 4** — Map integration (Leaflet/Google Maps + nearby places)
-- [x] **Phase 5** — AI features via Google Gemini: scam detection, price
-      prediction, review summarizer (backend ready, UI arrives with Phase 6
-      reviews), area guide (grounded with real Overpass nearby-place data),
-      floating site-wide chatbot, and photo quality/authenticity analysis
-      integrated into Add Property
-- [x] **Phase 6** — Reviews (rating, comments, images, like, report/auto-hide),
-      Booking a visit (date/time request → owner confirm/decline, student
-      cancel), real-time Notifications via Socket.io (in-app bell + toast)
-      backed by persisted MongoDB records, AI Review Summarizer now wired
-      into the UI using real review data
-- [x] **Phase 7** — Full role-based Dashboards: Student (bookings, saved
-      properties/wishlist, recent searches, AI fraud alerts), Owner
-      (visit requests, analytics with Chart.js — views/bookings/reviews per
-      property), Admin (site-wide analytics, user management,
-      property verification, review moderation)
-- [x] **Phase 8** — Professional branding (logo/favicon/icon SVGs, Blue/
-      Teal/Emerald design system), complete premium landing page (hero,
-      animated stats, AI features showcase, featured properties, how it
-      works, testimonials, FAQ, CTA), site-wide Footer, branded transactional
-      emails, AI-specific rate limiting, security review, and a full
-      Render + Vercel deployment guide (see `DEPLOYMENT.md`)
+### Run Backend Tests
+```bash
+cd backend
+npm test
+```
+Uses Node's built-in test runner (`node --test "tests/**/*.test.js"`). Latest verified run: **40 passed, 0 failed** covering:
+- AI route success/error responses & request validation (`tests/aiRoutes.test.js`)
+- Gemini service retries, fallbacks, 429 quota/Retry-After handling, 401/403 auth errors, JSON validation, and timeouts (`tests/geminiService.test.js`)
 
-## Phase 1 setup notes
+For cloud deployment (Render + Vercel), see [DEPLOYMENT.md](./DEPLOYMENT.md).
 
-- **MongoDB is required now** — signup/login write real users to the DB.
-  Create a free cluster on MongoDB Atlas, whitelist your IP, and paste the
-  connection string into `backend/.env` as `MONGO_URI`.
-- **JWT_SECRET / JWT_REFRESH_SECRET** — any random string works for dev
-  (e.g. generate one with `openssl rand -hex 32`).
-- **Email verification / password reset emails** require `EMAIL_USER` +
-  `EMAIL_PASS` in `backend/.env`. For Gmail: enable 2-Factor Auth on the
-  account, then generate an "App Password" (Google Account → Security →
-  App Passwords) — your regular Gmail password will NOT work here.
-  If you skip this for now, signup will still work but the verification
-  email won't send (you'll see the error logged in the backend terminal).
-- **Google OAuth is optional for now** — if `GOOGLE_CLIENT_ID` /
-  `GOOGLE_CLIENT_SECRET` / `GOOGLE_CALLBACK_URL` are left blank, the server
-  simply logs a warning and skips registering that strategy; email/password
-  login still works fine. To enable it: go to Google Cloud Console →
-  APIs & Services → Credentials → Create OAuth Client ID (Web application),
-  set the authorized redirect URI to
-  `http://localhost:5000/api/auth/google/callback`, then paste the client
-  ID/secret into `backend/.env`.
+---
 
-### Testing the auth flow locally
-1. Go to `http://localhost:5173/signup`, create an account
-2. Check the backend terminal — if email isn't configured yet, you'll see
-   the verification link logged as an error; you can also verify manually
-   by hitting `GET /api/auth/verify-email/:token` with the real token from
-   your database (`emailVerificationToken` is hashed, so grab the token
-   from the actual email if you configured email sending)
-3. Log in at `/login` — you'll land on a placeholder `/dashboard` showing
-   your name, email, and role
-4. Try `/forgot-password` → `/reset-password/:token` to test the reset flow
+## Screenshots & Demo
 
-## Phase 2 setup notes
+| Screen | Preview |
+| --- | --- |
+| **Landing / Home Page** | ![Landing Page](screenshots/homepage.png) |
+| **Browse Properties & Filters** | ![Browse Properties](screenshots/properties.png) |
+| **Property Details & Booking** | ![Property Details](screenshots/extra.png) |
+| **AI Area Guide** | ![AI Area Guide](screenshots/Area_Guide.png) |
+| **Student Dashboard** | ![Student Dashboard](screenshots/DashBoard.png) |
 
-- **Cloudinary is required now** for property image uploads. Sign up free
-  at [cloudinary.com](https://cloudinary.com), go to your Dashboard, and
-  copy `Cloud Name`, `API Key`, and `API Secret` into `backend/.env`
-  (`CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`).
-  Without these, property creation will fail if images are attached.
-- **Latitude/longitude** are entered manually for now (e.g. right-click a
-  location on Google Maps → copy coordinates). A proper map picker UI
-  comes in Phase 4.
-- Only users with role `owner` (or `admin`) can create/edit/delete
-  properties — `student` accounts will get a 403 if they hit those routes.
+*(Optional: you can also add a live deployed URL or a short screen-recording demo link here before submitting.)*
 
-### Testing Phase 2 locally
-1. Log in as an `owner` account (sign up choosing "I'm a property owner")
-2. Go to `/properties/new`, fill in the form, optionally attach photos
-3. After publishing, you're redirected to the property's details page
-4. Visit `/properties` to see it in the public browse grid
+---
+
+## AI Development Experience (Code0)
+
+During the development and review of RentSafe AI, I used the **[Code0 VS Code Extension](https://marketplace.visualstudio.com/items?itemName=frigga.code0)** (powered by GitHub Copilot CLI) for architecture review, test coverage analysis, duplicate code detection, and frontend route auditing.
+
+*(Environment setup note: before running the tasks, Code0 flagged a protocol version mismatch with the local Copilot CLI; I resolved it by running `copilot update` to upgrade to v`1.0.129` and authenticating via `copilot login`.)*
+
+### Activity 1: Express Middleware Execution Order & Security Audit (`backend/server.js`)
+- **How Code0 helped:** Traced `backend/server.js` and all files in `backend/routes/`, explained the exact middleware execution order (`dotenv/config` → `helmet` → CORS → body parsers → `cookieParser` → `mongoSanitize` → `xss-clean` → `morgan` → `/api` rate limiter → `passport` → `/api/health` → mounted routers → `notFound` → `errorHandler`), confirmed all 11 active `/api/*` mounts match files in `backend/routes/` (with `/api/chat`, `/api/report`, and `/api/user` intentionally commented out), and flagged concrete security findings (notably unauthenticated Socket.IO room joining in `server.js:90-94`, `trust proxy` configuration behind reverse proxies, `SameSite=None` + CSRF considerations, and the age of `xss-clean`).
+- **What I independently verified:** Checked the 11 mounted routes against `backend/routes/` and confirmed `notFound` and `errorHandler` are registered last in `server.js`.
+- **Final outcome:** Validated the Express bootstrap and route mapping with zero unmatched active mounts, and documented the real security/deployment follow-ups under Known Limitations.
+
+### Activity 2: Backend Test Suite & Edge-Case Coverage Review (`backend/tests/`)
+- **How Code0 helped:** Read `backend/tests/aiRoutes.test.js` and `backend/tests/geminiService.test.js`, summarized the covered scenarios (scam detection, price prediction, chatbot, retries/backoff, model fallback, 429 quota/`Retry-After`, 401/403/400 failures, malformed JSON, shape validation, timeouts, and secret redaction), and identified uncovered edge cases (multipart image upload/Cloudinary failures, network/DNS transport errors like `ECONNRESET`, missing/malformed Gemini `candidates`/`finishReason` fields, and real DB/cookie auth persistence).
+- **What I independently verified:** Ran `npm test` inside `backend/` and confirmed **40 passed, 0 failed** across `tests/**/*.test.js`.
+- **Final outcome:** Verified all existing automated backend tests pass and documented the remaining edge-case coverage gaps for future work.
+
+### Activity 3: Duplicate Utility Script & Import Audit (`backend/scripts/`)
+- **How Code0 helped:** Compared `backend/scripts/geminiService.js` and `backend/scripts/checkGeminiModels.js` and searched repository imports. Confirmed both files contain identical `/v1beta/models` listing logic (differing only in line endings), that `backend/package.json` invokes `scripts/checkGeminiModels.js`, and that nothing imports `backend/scripts/geminiService.js` (runtime and tests import `backend/services/geminiService.js`).
+- **What I independently verified:** Checked the directory contents and verified the file lengths and script logic in `backend/scripts/` versus `backend/services/geminiService.js`.
+- **Final outcome:** Clearly isolated an unused duplicate utility script without touching runtime logic.
+
+### Activity 4: Frontend Route & Auth Guard Audit (`frontend/src/App.jsx`)
+- **How Code0 helped:** Mapped the full React Router hierarchy in `frontend/src/App.jsx`, separating the 10 public routes (`/`, `/login`, `/signup`, `/forgot-password`, `/reset-password/:token`, `/verify-email/:token`, `/oauth-success`, `/properties`, `/properties/:id`, `/area-guide`) from the 3 protected routes (`/properties/new` restricted to `["owner", "admin"]`, plus `/profile` and `/dashboard` for any authenticated user), verified redirect behavior via `ProtectedRoute`, and flagged that no catch-all `*` fallback (404) route exists.
+- **What I independently verified:** Cross-checked the route table against `frontend/src/App.jsx` and verified the production frontend build (`npm run build`) completes cleanly.
+- **Final outcome:** Confirmed route-level access control matches the student/owner/admin roles and documented the missing 404 fallback route under Known Limitations.
+
+---
+
+## Known Limitations
+
+- **External API keys required for optional integrations:** Google OAuth, transactional email (Nodemailer/Gmail), Cloudinary image uploads, and Google Gemini AI features require valid credentials in `backend/.env`.
+- **Socket.IO room authentication:** `backend/server.js` allows clients to join a room by emitting a `userId` without verifying a socket JWT; authenticating the Socket.IO handshake is a recommended security hardening step before production.
+- **Reverse-proxy & cookie hardening:** When deployed behind a reverse proxy, Express `trust proxy` should be configured so rate limiting uses real client IPs, alongside strict `CLIENT_URL` CORS allowlisting and CSRF considerations for `SameSite=None` cookies.
+- **Deprecated sanitization package:** `xss-clean` is an older package and should be paired with modern output encoding/escaping practices.
+- **Missing frontend 404 fallback route:** `frontend/src/App.jsx` has no catch-all `<Route path="*">`, so unknown URLs render an empty area between the Navbar and Footer.
+- **Frontend testing & linting:** Automated tests currently cover the backend AI routes and Gemini service (40 tests). Additional edge cases identified via Code0 (multipart uploads, transport errors, DB/cookie persistence) and frontend automated tests are not yet added. The `lint` script in `frontend/package.json` requires installing `eslint`.
+- **Frontend bundle size:** Vite builds cleanly, though the main production JS chunk is ~886 kB (above the 500 kB recommendation); route-based code splitting can reduce initial load size.
+- **Unmounted/planned modules:** `server.js` contains commented placeholders for future `chat`, `report`, and `user` route modules.
+- **Minor cleanup note:** `backend/scripts/geminiService.js` is an unused duplicate of `backend/scripts/checkGeminiModels.js` (confirmed via Code0).
