@@ -19,10 +19,38 @@ const createTransporter = () =>
   });
 
 /**
- * Generic send function. Kept simple so it's easy to swap for
- * SendGrid/Postmark/SES later without touching controller code.
+ * Sends email via Resend's HTTPS API (works on Render free tier where outbound
+ * SMTP ports are blocked). Uses Node's built-in fetch — no extra package needed.
+ */
+const sendWithResend = async ({ to, subject, html }) => {
+  const from = process.env.RESEND_FROM || process.env.EMAIL_FROM || "RentSafe AI <onboarding@resend.dev>";
+  const res = await fetch("https://api.resend.com/emails", {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${process.env.RESEND_API_KEY}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ from, to: [to], subject, html }),
+    signal: AbortSignal.timeout(10000),
+  });
+
+  if (!res.ok) {
+    const body = await res.text().catch(() => "");
+    throw new Error(`Resend API failed (${res.status}): ${body || res.statusText}`);
+  }
+};
+
+/**
+ * Generic send function. Uses Resend over HTTPS when RESEND_API_KEY is set
+ * (recommended on hosts like Render Free that block SMTP port 587), otherwise
+ * falls back to Nodemailer SMTP for local development.
  */
 export const sendEmail = async ({ to, subject, html }) => {
+  if (process.env.RESEND_API_KEY) {
+    await sendWithResend({ to, subject, html });
+    return;
+  }
+
   const transporter = createTransporter();
   await transporter.sendMail({
     from: process.env.EMAIL_FROM,
